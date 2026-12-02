@@ -48,7 +48,6 @@
               (list computer-path (word-path "world"))))))
       model-sets)))
 
-;; The same letters, with the keys drawn closer together.
 (define narrow-keys
   (map (lambda (key) (list (car key) (+ 0.2 (* 0.6 (cadr key))) (caddr key))) qwerty-centers))
 
@@ -74,8 +73,9 @@
 
 (test "the encoder reads a layout and dictionary of other letters, capitals included"
   (let* ([layout (make-key-layout cyrillic-keys)]
-         [russian (make-swipe-dictionary layout
-                    '(("мир" 200) ("Москва" 180) ("мама" 150) ("рим" 120) ("мыло" 90) ("сок" 140)))])
+         [russian (make-swipe-dictionary
+                    '(("мир" 200) ("Москва" 180) ("мама" 150) ("рим" 120) ("мыло" 90) ("сок" 140))
+                    layout)])
     (check-equal? 6 (swipe-dictionary-size russian))
     (with-engine encoder-only
       (lambda (engine)

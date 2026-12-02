@@ -240,7 +240,7 @@
         (with-locked (c-path letters message) (shim-dictionary-load c-path letters message message-size))
         letters message)))
 
-  (define (make-swipe-dictionary layout words)
+  (define (make-swipe-dictionary words layout)
     (define who 'make-swipe-dictionary)
     (define (entry? entry)
       (and (list? entry) (fx= (length entry) 2) (string? (car entry))

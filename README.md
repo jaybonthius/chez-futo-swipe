@@ -14,7 +14,7 @@ Swipe typing for threaded Chez Scheme 10.4.1, on FUTO Swipe: turns a finger's pa
       [context-vocabulary "models/chosen_planarian/vocab.txt"]
       [scoring "models/scoring.json"])))
 (define english (load-swipe-dictionary "models/en_wordlist.combined" qwerty-layout))
-(define mine (make-swipe-dictionary qwerty-layout '(("Tuna" 200) ("Chez" 180))))
+(define mine (make-swipe-dictionary '(("Tuna" 200) ("Chez" 180)) qwerty-layout))
 
 ;; Points are (x y milliseconds), x and y from 0 to 1 across the keys.
 (map swipe-candidate-word

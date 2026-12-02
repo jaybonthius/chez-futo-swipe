@@ -21,7 +21,6 @@
 
 (define (model-argument path) (or path "-"))
 
-;; Each candidate as its letters and its score, the form both sides share.
 (define (reference models path context)
   (write-path path)
   (let ([command (format "build/tests/reference ~{~a ~}4 0~{ ~a~} > ~a 2> /dev/null"
@@ -44,6 +43,7 @@
 (define (letters spelling)
   (list->string (filter char-alphabetic? (string->list (string-downcase spelling)))))
 
+;; swipe-library's own dictionary returns a word's letters, not its spelling.
 (define (binding engine path context)
   (map (lambda (c) (list (letters (swipe-candidate-word c)) (swipe-candidate-score c)))
        (recognize-swipe engine qwerty-layout (list english) path context)))
@@ -53,6 +53,8 @@
 
 (define decoder (model-path "magic_macaw/model_fp32.pte"))
 
+;; swipe-library's own parser keeps a word list's not_a_word lines, which the
+;; binding drops, so these paths are of words near none of them.
 (define model-sets
   (list
     (list encoder-only (model-set) '())

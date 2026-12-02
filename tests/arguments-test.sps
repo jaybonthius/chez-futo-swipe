@@ -78,7 +78,7 @@
 
 (test "a layout of another size than the decoder's is refused"
   (let* ([layout (letters-layout "абвгдежзийклмнопрстуфхцчшщъыьэюя")]
-         [russian (make-swipe-dictionary layout '(("мир" 100)))])
+         [russian (make-swipe-dictionary '(("мир" 100)) layout)])
     (with-engine with-decoder
       (lambda (engine)
         (check-raises (raises-message? "the engine's decoder reads 26 keys, not the layout's 32")

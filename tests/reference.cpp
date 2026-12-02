@@ -8,11 +8,6 @@
 #include "swipe_decoder/layout.hpp"
 #include "swipe_decoder/trie.hpp"
 
-// swipe-library called directly, as its own command-line targets call it, so
-// the tests and the bench can hold the binding against it. Usage:
-// reference ENCODER DECODER CONTEXT-MODEL CONTEXT-VOCABULARY SCORING DICTIONARY
-//           PATH-FILE COUNT ROUNDS [CONTEXT-WORD ...], with "-" for a model left out.
-
 namespace sd = swipe_decoder;
 
 static std::string optional(const char *argument)
@@ -23,7 +18,8 @@ static std::string optional(const char *argument)
 int main(int argc, char **argv)
 {
     if (argc < 10) {
-        fprintf(stderr, "reference: expected at least 9 arguments\n");
+        fprintf(stderr, "usage: reference ENCODER DECODER CONTEXT-MODEL CONTEXT-VOCABULARY SCORING "
+                        "DICTIONARY PATH-FILE COUNT ROUNDS [CONTEXT-WORD ...], with - for a model left out\n");
         return 2;
     }
     auto dictionary = sd::load_trie_simple(argv[6]);

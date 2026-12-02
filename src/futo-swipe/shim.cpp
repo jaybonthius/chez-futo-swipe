@@ -26,8 +26,6 @@ struct spelling {
 
 }
 
-// The trie holds each word by its letters alone, the form the decoder
-// matches; the spellings give back the words those letters stand for.
 struct chez_futo_swipe_dictionary {
     sd::Trie trie;
     std::unordered_map<std::string, std::vector<spelling>> spellings;
@@ -39,6 +37,8 @@ struct chez_futo_swipe_dictionary {
 struct candidate {
     std::vector<std::string> spellings;
     float score;
+    float model_score;
+    std::string letters;
 };
 
 struct chez_futo_swipe {
@@ -116,9 +116,29 @@ const ITrieVTable dictionary_vtable = {
     dictionary_word, dictionary_end_search,
 };
 
+// to_alpha_form counts every non-ASCII character as a letter, so the
+// apostrophes swipe-library's own parser normalises would make a word
+// untypeable: U+2018, U+2019, U+00B4 and the backtick.
+std::string letters_of(const std::string &word)
+{
+    std::string plain;
+    for (size_t i = 0; i < word.size();) {
+        if (word.compare(i, 3, "\u2018") == 0 || word.compare(i, 3, "\u2019") == 0) {
+            i += 3;
+        } else if (word.compare(i, 2, "\u00b4") == 0) {
+            i += 2;
+        } else if (word[i] == '`') {
+            i += 1;
+        } else {
+            plain += word[i++];
+        }
+    }
+    return sd::to_alpha_form(plain);
+}
+
 void add_spelling(chez_futo_swipe_dictionary &d, const std::string &word, float frequency)
 {
-    std::string letters = sd::to_alpha_form(word);
+    std::string letters = letters_of(word);
     if (letters.empty()) return;
     auto &group = d.spellings[letters];
     for (auto &s : group) {
@@ -289,7 +309,9 @@ extern "C" chez_futo_swipe_dictionary *chez_futo_swipe_dictionary_make(
 
 extern "C" int chez_futo_swipe_dictionary_word_count(chez_futo_swipe_dictionary *d)
 {
-    return static_cast<int>(d->spellings.size());
+    size_t count = 0;
+    for (const auto &group : d->spellings) count += group.second.size();
+    return static_cast<int>(count);
 }
 
 extern "C" void chez_futo_swipe_dictionary_close(chez_futo_swipe_dictionary *d) { delete d; }
@@ -349,14 +371,16 @@ extern "C" int chez_futo_swipe_recognize(
             context_words.emplace_back(context);
             context += context_words.back().size() + 1;
         }
-        auto found = swipe->engine.recognize(xs, ys, times, point_count, context_words, candidate_count);
-
         // Two dictionaries can each find the same letters, as "Tuna" and
-        // "tuna"; that is one candidate with the spellings of both.
+        // "tuna"; that is one candidate with the spellings of both. A word may
+        // come once from each dictionary, so the count times the dictionaries
+        // are asked for and the merged list is cut to the count.
+        auto found = swipe->engine.recognize(xs, ys, times, point_count, context_words,
+                                             candidate_count * dictionary_count);
         swipe->candidates.clear();
         std::unordered_set<std::string> seen;
         for (const auto &word : found) {
-            std::string letters_form = sd::to_alpha_form(word.word);
+            std::string letters_form = letters_of(word.word);
             if (!seen.insert(letters_form).second) continue;
             std::vector<spelling> merged;
             for (int i = 0; i < dictionary_count; i++) {
@@ -373,9 +397,22 @@ extern "C" int chez_futo_swipe_recognize(
             }
             std::stable_sort(merged.begin(), merged.end(),
                              [](const spelling &a, const spelling &b) { return a.frequency > b.frequency; });
-            candidate c{{}, word.final_score};
+            candidate c{{}, word.final_score, word.ctc_score, letters_form};
             for (const auto &s : merged) c.spellings.push_back(s.text);
             swipe->candidates.push_back(std::move(c));
+        }
+        if (swipe->candidates.size() > static_cast<size_t>(candidate_count)) {
+            // With context, swipe-library keeps the word the models alone
+            // rank best in the last place it returns; the cut must too.
+            auto model_best = std::max_element(
+                swipe->candidates.begin(), swipe->candidates.end(),
+                [](const candidate &a, const candidate &b) { return a.model_score < b.model_score; });
+            candidate kept = *model_best;
+            bool reranked = swipe->engine.hasLm() && !context_words.empty();
+            swipe->candidates.resize(candidate_count);
+            if (reranked && std::none_of(swipe->candidates.begin(), swipe->candidates.end(),
+                                         [&](const candidate &c) { return c.letters == kept.letters; }))
+                swipe->candidates.back() = std::move(kept);
         }
         return static_cast<int>(swipe->candidates.size());
     }

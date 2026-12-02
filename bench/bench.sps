@@ -37,7 +37,6 @@
 (define narrow-keys
   (map (lambda (key) (list (car key) (+ 0.2 (* 0.6 (cadr key))) (caddr key))) qwerty-centers))
 (define narrow (make-key-layout narrow-keys))
-(define narrow-english (load-swipe-dictionary dictionary-path narrow))
 
 (define (per-word engine layouts context)
   (let ([times (map (lambda (round)
@@ -45,9 +44,7 @@
                            (lambda ()
                              (let loop ([paths paths] [layouts layouts])
                                (unless (null? paths)
-                                 (let ([layout (car layouts)])
-                                   (recognize-swipe engine layout (list (if (eq? layout narrow) narrow-english english))
-                                     (car paths) context))
+                                 (recognize-swipe engine (car layouts) (list english) (car paths) context)
                                  (loop (cdr paths) (append (cdr layouts) (list (car layouts))))))))
                          (length paths)))
                     (iota rounds))])
@@ -60,7 +57,6 @@
 
 (define path-file (string-append (or (getenv "TMPDIR") "/tmp") "/futo-swipe-bench-path"))
 
-;; swipe-library's own per-call time, through the reference program.
 (define (direct models context)
   (/ (apply +
        (map (lambda (path)
