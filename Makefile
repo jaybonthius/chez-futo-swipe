@@ -44,15 +44,18 @@ build: native
 	$(CAP) timeout $(BUILD_TIMEOUT) $(SCHEME) -q --script build.ss
 
 # swipe-library's own make decides what is stale in it and in ExecuTorch.
-# Its make would otherwise join this make's job server and warn.
+# Its make would otherwise join this make's job server and warn. The venv
+# comes first on PATH so that the pinned cmake builds swipe-library too,
+# where upstream takes whichever cmake is installed.
 native:
 	@mkdir -p build $(LIB) $(GEN)/futo-swipe
 	@$(CAP) timeout $(BUILD_TIMEOUT) scripts/export-source vendor/swipe-library $(SOURCE)
 	@$(CAP) timeout $(BUILD_TIMEOUT) scripts/make-venv $(VENV)
-	@env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS $(CAP) timeout $(BUILD_TIMEOUT) \
+	@env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS PATH="$(abspath $(VENV))/bin:$$PATH" \
+	  $(CAP) timeout $(BUILD_TIMEOUT) \
 	  $(MAKE) -C $(SOURCE) host JOBS=$(JOBS) VENV=$(abspath $(VENV)) > build/native.log 2>&1 || \
 	  { tail -50 build/native.log; exit 1; }
-	@$(MAKE) -s --no-print-directory $(SHIM) $(GEN)/futo-swipe/shim.sls
+	@$(MAKE) -s --no-print-directory $(SHIM) $(GEN)/futo-swipe/shim.sls build/tests/reference
 
 # The static libraries' symbols stay inside the shim, so a library loaded
 # beside it that bundles its own XNNPACK or cpuinfo keeps its own copy.
@@ -61,6 +64,11 @@ $(SHIM): src/futo-swipe/shim.cpp $(LIBSWIPE)
 	  -I$(SOURCE)/include -o $@ $< $(LIBSWIPE) \
 	  -Wl,--whole-archive $(EXECUTORCH_WHOLE) -Wl,--no-whole-archive $(EXECUTORCH_REST) \
 	  -Wl,--exclude-libs,ALL -Wl,--no-undefined -lpthread -ldl
+
+build/tests/reference: tests/reference.cpp $(LIBSWIPE)
+	@mkdir -p build/tests
+	c++ -std=c++17 -O2 -Wall -Wextra -Werror -fno-rtti -I$(SOURCE)/include -o $@ $< $(LIBSWIPE) \
+	  -Wl,--whole-archive $(EXECUTORCH_WHOLE) -Wl,--no-whole-archive $(EXECUTORCH_REST) -lpthread -ldl
 
 $(GEN)/futo-swipe/shim.sls: $(SHIM)
 	printf '(library (futo-swipe shim)\n  (export shim-path)\n  (import (chezscheme))\n  (define shim-path "%s"))\n' \

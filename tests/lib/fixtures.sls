@@ -1,6 +1,6 @@
 (library (fixtures)
   (export model-path dictionary-path encoder-only with-decoder with-context with-engine
-          word-path computer-path)
+          english qwerty-centers keys-path word-path computer-path candidate-words)
   (import (chezscheme) (futo-swipe))
 
   (define (model-path name)
@@ -27,8 +27,12 @@
       [scoring (model-path "scoring.json")]))
 
   (define (with-engine models proc)
-    (let ([engine (open-swipe-engine models qwerty-layout dictionary-path)])
+    (let ([engine (open-swipe-engine models)])
       (dynamic-wind void (lambda () (proc engine)) (lambda () (close-swipe-engine engine)))))
+
+  (define english (load-swipe-dictionary dictionary-path qwerty-layout))
+
+  (define (candidate-words candidates) (map swipe-candidate-word candidates))
 
   (define qwerty-centers
     '((#\q 0.05 0.167) (#\w 0.15 0.167) (#\e 0.25 0.167) (#\r 0.35 0.167) (#\t 0.45 0.167)
@@ -40,8 +44,8 @@
 
   ;; The finger slows at each key as a hand does: at a steady speed the
   ;; decoder model misreads some words.
-  (define (word-path word)
-    (let* ([centers (map (lambda (c) (cdr (assv c qwerty-centers))) (string->list word))]
+  (define (keys-path keys word)
+    (let* ([centers (map (lambda (c) (cdr (assv c keys))) (string->list word))]
            [speed 0.002] [step 8] [start 1000000])
       (let loop ([from (car centers)] [rest (cdr centers)] [stamp start]
                  [points (list (list (car (car centers)) (cadr (car centers)) start))])
@@ -56,6 +60,8 @@
                     (let* ([u (/ i steps)] [f (* u u (- 3 (* 2 u)))] [stamp (+ stamp step)])
                       (segment (+ i 1) stamp
                         (cons (list (+ (car from) (* f dx)) (+ (cadr from) (* f dy)) stamp) points))))))))))
+
+  (define (word-path word) (keys-path qwerty-centers word))
 
   ;; A recorded swipe of "computer", from the FUTO Swipe model card's example.
   (define computer-path
