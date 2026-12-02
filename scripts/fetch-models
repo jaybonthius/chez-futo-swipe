@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+directory=$1
+check_only=${2:-}
+futo=https://huggingface.co/futo-org/futo-swipe/resolve/0a9a44bbe4d5b8aa8d1ff579ffc40d4861ae2467
+# googlesource serves a file's raw bytes only base64-encoded.
+aosp='https://android.googlesource.com/platform/packages/inputmethods/LatinIME/+/127336e9f29d69607eab55982324b210279ae8c5/dictionaries/en_wordlist.combined.gz?format=TEXT'
+
+files="
+honorable_sturgeon/model_fp32.pte 725242bab5d14345e96ff214e8de2bfbc1f962c232d320df9c24cb82ffd1fbaf
+honorable_sturgeon/metadata.json af24e004ca7241aa31d0e97f5730b9e6daf7f388abd2e775bf80a2024b8f071f
+magic_macaw/model_fp32.pte 01eaf16ac4bc0f1ed0698c240807f0e95e6d427bcf6de04983ffc50736744d85
+magic_macaw/metadata.json 65ffc8890de41782eb3322aa96f31df24463ea434a200d3ce84aad4fe7c28a11
+chosen_planarian/context_lm.pte 30aee96265c6f3831ea2536363796bc625b1fe4607e108edaadf936e82da3d3e
+chosen_planarian/metadata.json 2bc6484979b21bb783baae48c37f5f9e86dc5bb6eb3068ea64e3313f3d0b3257
+chosen_planarian/vocab.txt a7db66376783b5a23ee3d4a2aaa8f2499fd9b35f975e92bcb248664c2cf6ebd1
+scoring.json 3b595f4b4b36a7a5f4da6554c5bbe77041965ee35a8ebb5e0df451218a21c7d9
+LICENSE.md ef6b4f6437efa0a2929de351b10c16a8c870b32e1c23054ac76af61531f5db21
+en_wordlist.combined 771d87cdf98aeace9de41f7b1aad88325882e33d9094c72f5a0a1af7d5f679a2
+"
+
+echo "$files" | while read -r name hash; do
+  [ -n "$name" ] || continue
+  file=$directory/$name
+  if [ -f "$file" ] && echo "$hash  $file" | sha256sum -c --status -; then
+    continue
+  fi
+  if [ "$check_only" = --check ]; then
+    echo "missing or changed: $file (run make models)" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$file")"
+  if [ "$name" = en_wordlist.combined ]; then
+    curl -fsSL --retry 3 "$aosp" | base64 -d | gunzip > "$file.part"
+  else
+    curl -fsSL --retry 3 -o "$file.part" "$futo/$name"
+  fi
+  echo "$hash  $file.part" | sha256sum -c --quiet -
+  mv "$file.part" "$file"
+done

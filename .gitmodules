@@ -1,0 +1,3 @@
+[submodule "vendor/swipe-library"]
+	path = vendor/swipe-library
+	url = https://gitlab.futo.org/keyboard/swipe-library.git

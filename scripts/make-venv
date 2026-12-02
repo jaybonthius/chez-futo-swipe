@@ -1,0 +1,26 @@
+#!/bin/sh
+# ExecuTorch generates its operator registration with torchgen, which is
+# published only inside PyTorch's wheel. torchgen is pure Python, so the
+# smallest wheel of the pinned release serves on any machine.
+set -eu
+venv=$1
+wheel=https://files.pythonhosted.org/packages/0e/13/e76b4d9c160e89fff48bf16b449ea324bda84745d2ab30294c37c2434c0d/torch-2.10.0-cp313-none-macosx_11_0_arm64.whl
+wheel_sha256=cdf2a523d699b70d613243211ecaac14fe9c5df8a0b0a9c02add60fb2a413e0f
+if [ -f "$venv/.done" ]; then
+  exit 0
+fi
+rm -rf "$venv"
+python3 -m venv "$venv"
+"$venv/bin/python3" -m pip install --quiet --disable-pip-version-check \
+  cmake==4.5.1 pyyaml==6.0.4 typing_extensions==4.16.0
+curl -fsSL --retry 3 -o "$venv/torch.whl" "$wheel"
+echo "$wheel_sha256  $venv/torch.whl" | sha256sum -c --quiet -
+"$venv/bin/python3" - "$venv/torch.whl" <<'PYTHON'
+import sys, sysconfig, zipfile
+with zipfile.ZipFile(sys.argv[1]) as wheel:
+    for name in wheel.namelist():
+        if name.startswith("torchgen/"):
+            wheel.extract(name, sysconfig.get_path("purelib"))
+PYTHON
+rm "$venv/torch.whl"
+touch "$venv/.done"
